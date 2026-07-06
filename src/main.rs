@@ -2285,7 +2285,21 @@ fn run_cli() -> Result<i32> {
                         core::utils::exit_code_from_status(&status, "npx prisma")
                     }
                 }
-                "next" => next_cmd::run(&args[1..], cli.verbose)?,
+                "next" => {
+                    // Single source of truth: ask the rule table (rules.rs) whether this is a
+                    // Next.js *build*. `next build [args]` rewrites to `rtk next [args]`; dev/
+                    // start/lint don't match and fall through to passthrough. Fixes #2840.
+                    let is_next_build =
+                        crate::discover::registry::rewrite_command(&args.join(" "), &[], &[])
+                            .is_some_and(|r| r == "rtk next" || r.starts_with("rtk next "));
+                    if is_next_build {
+                        // is_next_build guarantees args[1] == "build"; strip it — next_cmd::run
+                        // re-adds "build", matching the top-level Commands::Next convention.
+                        next_cmd::run(&args[2..], cli.verbose)?
+                    } else {
+                        npm_cmd::exec(&args, cli.verbose, cli.skip_env)?
+                    }
+                }
                 "prettier" => prettier_cmd::run(&args[1..], cli.verbose)?,
                 "playwright" => playwright_cmd::run(&args[1..], cli.verbose)?,
                 _ => npm_cmd::exec(&args, cli.verbose, cli.skip_env)?,

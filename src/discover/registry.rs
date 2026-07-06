@@ -996,6 +996,22 @@ mod tests {
         super::rewrite_command(cmd, excluded, &[])
     }
 
+    /// The npx `next` dispatcher (main.rs) relies on this classification to avoid
+    /// running `next build` for `next dev`. See issue #2840.
+    #[test]
+    fn test_next_build_vs_dev_classification() {
+        assert_eq!(
+            rewrite_command("next build", &[], &[]).as_deref(),
+            Some("rtk next")
+        );
+        assert_eq!(
+            rewrite_command("next build --no-lint", &[], &[]).as_deref(),
+            Some("rtk next --no-lint")
+        );
+        assert_eq!(rewrite_command("next dev", &[], &[]), None);
+        assert_eq!(rewrite_command("next start", &[], &[]), None);
+    }
+
     #[test]
     fn test_classify_git_status() {
         assert_eq!(
